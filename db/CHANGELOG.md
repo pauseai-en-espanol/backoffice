@@ -1,5 +1,13 @@
 # @backoffice/migrations
 
+## 0.12.4
+
+### Patch Changes
+
+- bbf7548: Dependencies bump
+- af26b81: db/schema.sql dumped again by Postgres 18.7, the image compose.yaml and CI moved to: CI's check that the dump is up
+  to date failed on the dependency update, so neither it nor the Airtable change before it was released.
+
 ## 0.12.3
 
 ### Patch Changes

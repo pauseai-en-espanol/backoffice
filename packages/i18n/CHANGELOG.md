@@ -1,5 +1,11 @@
 # @backoffice/i18n
 
+## 0.19.5
+
+### Patch Changes
+
+- bbf7548: Dependencies bump
+
 ## 0.19.4
 
 ### Patch Changes

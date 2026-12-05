@@ -1,5 +1,19 @@
 # @backoffice/api
 
+## 0.14.7
+
+### Patch Changes
+
+- 7eed8c0: The Airtable sync reads the shared view again (PLAN R98): Airtable moved the data's address within its page, and the
+  sync now finds it wherever the page keeps it. A failed run's log says which step failed and with which status, never
+  anything of the link.
+- bbf7548: Dependencies bump
+- Updated dependencies [bbf7548]
+  - @backoffice/db@0.7.4
+  - @backoffice/domain@0.7.6
+  - @backoffice/i18n@0.19.5
+  - @backoffice/observability@0.1.5
+
 ## 0.14.6
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @backoffice/web
 
+## 0.19.6
+
+### Patch Changes
+
+- bbf7548: Dependencies bump
+- Updated dependencies [bbf7548]
+  - @backoffice/domain@0.7.6
+  - @backoffice/i18n@0.19.5
+  - @backoffice/observability@0.1.5
+
 ## 0.19.5
 
 ### Patch Changes
