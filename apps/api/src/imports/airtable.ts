@@ -10,7 +10,9 @@ import type { IntakePayload } from '../people/intake.js';
  * the fallback. The link is a credential: never logged, never in an error.
  *
  * Checked on 2026-10-15 against the real view (structure only, no values read): the page loads without a browser,
- * the data answers with `data.table.columns` and `data.table.rows`, and the share allows `downloadCsv`.
+ * the data answers with `data.table.columns` and `data.table.rows`, and the share allows `downloadCsv`. Since
+ * 2026-11-13 the page keeps the data's address in a variable rather than as `urlWithParams`'s own value, so it is found
+ * by what it is, wherever the page keeps it (PLAN R98).
  */
 
 /**
@@ -19,9 +21,18 @@ import type { IntakePayload } from '../people/intake.js';
  */
 export type AirtableFailure = 'link' | 'page' | 'data' | 'columns' | 'key' | 'off';
 
+/** Which step failed, for the log: our own words or a status, never anything the page, its address or an error says. */
+export type AirtableFailureDetail =
+  'no answer' | `status ${number}` | 'no data address' | 'several views' | 'no policy' | 'no table';
+
 export class AirtableError extends Error {
-  constructor(readonly reason: AirtableFailure) {
-    super(`The Airtable view could not be read (${reason})`);
+  constructor(
+    readonly reason: AirtableFailure,
+    readonly detail?: AirtableFailureDetail,
+  ) {
+    super(
+      `The Airtable view could not be read (${detail === undefined ? reason : `${reason}: ${detail}`})`,
+    );
   }
 }
 
@@ -64,6 +75,56 @@ export const isSharedViewUrl = (value: string): boolean => {
   }
 };
 
+/** The path of a view's data, once its address is parsed. */
+const DATA_PATH = /^\/v0\.3\/view\/viw[A-Za-z0-9]+\/readSharedViewData$/u;
+
+/**
+ * The address of a view's data as the page writes it: a double-quoted literal, its slashes as they are or escaped, with
+ * or without a host, which dataAddress checks.
+ */
+const DATA_ADDRESS = (() => {
+  const slash = String.raw`(?:\/|\\\/|\\u002[fF])`;
+  const path = ['', String.raw`v0\.3`, 'view', 'viw[A-Za-z0-9]+', 'readSharedViewData'].join(slash);
+  const origin = `https:${slash}${slash}[A-Za-z0-9.-]+`;
+  return new RegExp(String.raw`"((?:${origin})?${path}(?:[^"\\\r\n]|\\.)*)"`, 'gu');
+})();
+
+/**
+ * The signed address of the view's data, as its page names it. A page naming more than one view's is refused: which one
+ * the link shares would be a guess.
+ */
+const dataAddress = (html: string): URL => {
+  const found = [...html.matchAll(DATA_ADDRESS)]
+    .flatMap(([, literal = '']) => {
+      try {
+        return [new URL(JSON.parse(`"${literal}"`) as string, 'https://airtable.com')];
+      } catch {
+        return [];
+      }
+    })
+    .filter((url) => url.host === 'airtable.com' && DATA_PATH.test(url.pathname));
+  const url = found.find((each) => each.searchParams.has('accessPolicy')) ?? found[0];
+  if (!url) {
+    throw new AirtableError('page', 'no data address');
+  }
+  if (found.some((other) => other.pathname !== url.pathname)) {
+    throw new AirtableError('page', 'several views');
+  }
+  return url;
+};
+
+/** The base the signed address is for, which the data request names. */
+const applicationOf = (dataUrl: URL): string => {
+  try {
+    return (
+      (JSON.parse(dataUrl.searchParams.get('accessPolicy') ?? '{}') as { applicationId?: string })
+        .applicationId ?? ''
+    );
+  } catch {
+    throw new AirtableError('page', 'no policy');
+  }
+};
+
 /** Reads the view's columns and rows. Rejects with AirtableError, whose message never holds the link. */
 export const readSharedView = async (
   link: string,
@@ -83,33 +144,14 @@ export const readSharedView = async (
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!page.ok) {
-      throw new AirtableError('page');
+      throw new AirtableError('page', `status ${page.status}`);
     }
     html = await page.text();
   } catch (error) {
-    throw error instanceof AirtableError ? error : new AirtableError('page');
+    throw error instanceof AirtableError ? error : new AirtableError('page', 'no answer');
   }
-  const at = html.indexOf('urlWithParams');
-  const found = /urlWithParams"?\s*:\s*"([^"]+)"/u.exec(html.slice(at, at + 4000));
-  if (at === -1 || !found?.[1]) {
-    throw new AirtableError('page');
-  }
-  let dataUrl: URL;
-  let applicationId: string;
-  try {
-    dataUrl = new URL(JSON.parse(`"${found[1]}"`) as string, 'https://airtable.com');
-    applicationId =
-      (JSON.parse(dataUrl.searchParams.get('accessPolicy') ?? '{}') as { applicationId?: string })
-        .applicationId ?? '';
-  } catch {
-    throw new AirtableError('page');
-  }
-  if (
-    dataUrl.host !== 'airtable.com' ||
-    !/^\/v0\.3\/view\/viw[A-Za-z0-9]+\/readSharedViewData$/u.test(dataUrl.pathname)
-  ) {
-    throw new AirtableError('page');
-  }
+  const dataUrl = dataAddress(html);
+  const applicationId = applicationOf(dataUrl);
   let body: unknown;
   try {
     const data = await send(dataUrl, {
@@ -124,15 +166,15 @@ export const readSharedView = async (
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!data.ok) {
-      throw new AirtableError('data');
+      throw new AirtableError('data', `status ${data.status}`);
     }
     body = await data.json();
   } catch (error) {
-    throw error instanceof AirtableError ? error : new AirtableError('data');
+    throw error instanceof AirtableError ? error : new AirtableError('data', 'no answer');
   }
   const table = (body as { data?: { table?: { columns?: unknown; rows?: unknown } } }).data?.table;
   if (!table || !Array.isArray(table.columns) || !Array.isArray(table.rows)) {
-    throw new AirtableError('data');
+    throw new AirtableError('data', 'no table');
   }
   return { columns: table.columns as Column[], rows: table.rows as Row[] };
 };

@@ -39,11 +39,10 @@ try {
   if (error instanceof AirtableError && error.reason === 'off') {
     console.log(JSON.stringify({ msg: 'The Airtable sync is off, or has no link: nothing to do' }));
   } else {
-    const reason = error instanceof AirtableError ? error.reason : 'database';
-    console.error(`The Airtable sync failed (${reason})`);
-    captureException(
-      error instanceof AirtableError ? error : new Error(`The Airtable sync failed (${reason})`),
-    );
+    const failure =
+      error instanceof AirtableError ? error : new Error('The Airtable sync failed (database)');
+    console.error(failure.message);
+    captureException(failure);
     await flush(2_000);
     process.exitCode = 1;
   }

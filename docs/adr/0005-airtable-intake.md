@@ -87,6 +87,10 @@ interface if Global ever grants a read-only token.
    (Global's own flag, 8 rows) and `GDPR chapter share permission` (ticked on 43 rows), which can leave rows out
    (R14). Required: `Full name` and `Email`; if either disappears, the run fails and imports nothing.
 
+   **Update (2026-11-24, R98):** since 2026-11-13 the page keeps that URL in a variable, no longer as the value of
+   `urlWithParams`, and every run failed. The sync now finds the URL by what it is (a view's data, on Airtable), wherever
+   the page keeps it, and reads nothing when the page names two views' data.
+
 4. **The sync** runs as `pauseai_backoffice_ingest`, which may only execute the sync's three functions:
    `private.airtable_link()` (the sealed link, while the sync is on), `private.ingest_airtable(records)` (it inserts
    the import run and the intake records and runs the matcher, as the owner) and `private.airtable_ran(failure,

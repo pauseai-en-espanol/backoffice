@@ -953,7 +953,7 @@ export const peopleRoutes =
             throw new Refusal(409, 'off');
           }
           if (error instanceof AirtableError) {
-            request.log.error(`The Airtable sync failed (${error.reason})`);
+            request.log.error(error.message);
             captureException(error);
             throw new Refusal(502, 'airtable', { reason: error.reason });
           }

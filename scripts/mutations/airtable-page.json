@@ -1,0 +1,98 @@
+[
+  {
+    "name": "the data address is found only as urlWithParams's own value again",
+    "file": "apps/api/src/imports/airtable.ts",
+    "old": "[...html.matchAll(DATA_ADDRESS)]",
+    "new": "[...html.slice(html.indexOf('urlWithParams')).matchAll(DATA_ADDRESS)]",
+    "cmd": "pnpm exec vitest run src/imports/airtable.spec.ts",
+    "cwd": "apps/api"
+  },
+  {
+    "name": "escaped slashes in the data address aren't read",
+    "file": "apps/api/src/imports/airtable.ts",
+    "old": "String.raw`(?:\\/|\\\\\\/|\\\\u002[fF])`",
+    "new": "String.raw`(?:\\/)`",
+    "cmd": "pnpm exec vitest run src/imports/airtable.spec.ts",
+    "cwd": "apps/api"
+  },
+  {
+    "name": "slashes escaped with a backslash aren't read",
+    "file": "apps/api/src/imports/airtable.ts",
+    "old": "(?:\\/|\\\\\\/|\\\\u002[fF])",
+    "new": "(?:\\/|\\\\u002[fF])",
+    "cmd": "pnpm exec vitest run src/imports/airtable.spec.ts",
+    "cwd": "apps/api"
+  },
+  {
+    "name": "Airtable's own host isn't taken in the data address",
+    "file": "apps/api/src/imports/airtable.ts",
+    "old": "`\"((?:${origin})?${path}",
+    "new": "`\"(${path}",
+    "cmd": "pnpm exec vitest run src/imports/airtable.spec.ts",
+    "cwd": "apps/api"
+  },
+  {
+    "name": "a longer name than the view's data is followed",
+    "file": "apps/api/src/imports/airtable.ts",
+    "old": "[A-Za-z0-9]+\\/readSharedViewData$/u",
+    "new": "[A-Za-z0-9]+\\/readSharedViewData/u",
+    "cmd": "pnpm exec vitest run src/imports/airtable.spec.ts",
+    "cwd": "apps/api"
+  },
+  {
+    "name": "a path that leads elsewhere once parsed is followed",
+    "file": "apps/api/src/imports/airtable.ts",
+    "old": " && DATA_PATH.test(url.pathname));",
+    "new": ");",
+    "cmd": "pnpm exec vitest run src/imports/airtable.spec.ts",
+    "cwd": "apps/api"
+  },
+  {
+    "name": "the unsigned address is taken though a signed one is there",
+    "file": "apps/api/src/imports/airtable.ts",
+    "old": "found.find((each) => each.searchParams.has('accessPolicy')) ?? found[0]",
+    "new": "found[0]",
+    "cmd": "pnpm exec vitest run src/imports/airtable.spec.ts",
+    "cwd": "apps/api"
+  },
+  {
+    "name": "a page naming two views is read anyway",
+    "file": "apps/api/src/imports/airtable.ts",
+    "old": "if (found.some((other) => other.pathname !== url.pathname)) {",
+    "new": "if (found.length < 0) {",
+    "cmd": "pnpm exec vitest run src/imports/airtable.spec.ts",
+    "cwd": "apps/api"
+  },
+  {
+    "name": "the log doesn't say which step failed",
+    "file": "apps/api/src/imports/airtable.ts",
+    "old": "super(\n      `The Airtable view could not be read (${detail === undefined ? reason : `${reason}: ${detail}`})`,\n    );",
+    "new": "super(`The Airtable view could not be read (${reason})`);",
+    "cmd": "pnpm exec vitest run src/imports/airtable.spec.ts",
+    "cwd": "apps/api"
+  },
+  {
+    "name": "the page's status isn't said",
+    "file": "apps/api/src/imports/airtable.ts",
+    "old": "throw new AirtableError('page', `status ${page.status}`);",
+    "new": "throw new AirtableError('page', 'no answer');",
+    "cmd": "pnpm exec vitest run src/imports/airtable.spec.ts",
+    "cwd": "apps/api"
+  },
+  {
+    "name": "the data's status isn't said",
+    "file": "apps/api/src/imports/airtable.ts",
+    "old": "throw new AirtableError('data', `status ${data.status}`);",
+    "new": "throw new AirtableError('data', 'no answer');",
+    "cmd": "pnpm exec vitest run src/imports/airtable.spec.ts",
+    "cwd": "apps/api"
+  },
+  {
+    "name": "any host's address is followed",
+    "file": "apps/api/src/imports/airtable.ts",
+    "old": "url.host === 'airtable.com' && DATA_PATH",
+    "new": "DATA_PATH",
+    "cmd": "pnpm exec vitest run src/imports/airtable.spec.ts",
+    "cwd": "apps/api"
+  }
+]

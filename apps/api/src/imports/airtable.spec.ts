@@ -159,6 +159,97 @@ describe('reading the shared view', () => {
     expect(seen[1]?.headers['x-airtable-application-id']).toBe('appEjemplo000001');
   });
 
+  /** Reads the view through a page that says `html`; `asked` is the data address it went to. */
+  const readThrough = async (html: string) => {
+    let asked: URL | undefined;
+    const fake = (async (input: string | URL) => {
+      if (String(input) === link) {
+        return new Response(html);
+      }
+      asked = new URL(String(input));
+      return Response.json({ data: { table: { columns: view.columns, rows: view.rows } } });
+    }) as typeof fetch;
+    const read = await readSharedView(link, { fetch: fake });
+    return { read, asked };
+  };
+  const signed = (id: string, extra = '') =>
+    `/v0.3/view/${id}/readSharedViewData?${extra}accessPolicy=${encodeURIComponent(
+      JSON.stringify({ applicationId: 'appEjemplo000001' }),
+    )}`;
+
+  it('finds the data address wherever the page keeps it (PLAN R98)', async () => {
+    const literal = JSON.stringify(signed('viwEjemplo'));
+    const pages = [
+      // Until 2026-11-13: the value of urlWithParams.
+      `<script>window.x = {"urlWithParams":${literal}};</script>`,
+      // Since: a variable, which urlWithParams names.
+      `<script>var a1 = ${literal}; window.x = {urlWithParams: a1};</script>`,
+      // With its slashes escaped, as JSON in a page often has them, and far from any urlWithParams.
+      `<script>var a1 = ${literal.replaceAll('/', String.raw`\u002F`)};</script>`,
+      `<script>var a1 = ${literal.replaceAll('/', String.raw`\/`)};</script>`,
+      `<script>f({urlWithParams: a1});</script>${' '.repeat(9_000)}<script>var a1 = ${literal};</script>`,
+      `<script>var a1 = "https://airtable.com${signed('viwEjemplo')}";</script>`,
+    ];
+    for (const page of pages) {
+      const { read, asked } = await readThrough(page);
+      expect(read.rows).toHaveLength(4);
+      expect(asked?.origin).toBe('https://airtable.com');
+      expect(asked?.pathname).toBe('/v0.3/view/viwEjemplo/readSharedViewData');
+    }
+  });
+
+  it('takes the signed address when the page also names it unsigned', async () => {
+    const { asked } = await readThrough(
+      `<script>var a = "/v0.3/view/viwEjemplo/readSharedViewData"; var b = ${JSON.stringify(signed('viwEjemplo', 'x=1&'))};</script>`,
+    );
+    expect(asked?.searchParams.get('x')).toBe('1');
+  });
+
+  it('reads nothing when the page names two views, or no address that is a view’s data', async () => {
+    const two = `<script>var a = ${JSON.stringify(signed('viwUno'))}; var b = ${JSON.stringify(signed('viwDos'))};</script>`;
+    await expect(readThrough(two)).rejects.toMatchObject({
+      reason: 'page',
+      detail: 'several views',
+    });
+    for (const address of [
+      'https://otro.example.test/v0.3/view/viwEjemplo/readSharedViewData',
+      '//otro.example.test/v0.3/view/viwEjemplo/readSharedViewData',
+      'https://airtable.com.example.test/v0.3/view/viwEjemplo/readSharedViewData',
+      '/v0.3/view/viwEjemplo/readSharedViewData/../../../otra',
+      '/v0.3/view/viwEjemplo/readSharedViewDataAndMore',
+      '/v0.3/application/appEjemplo/read',
+    ]) {
+      await expect(
+        readThrough(`<script>var a = ${JSON.stringify(address)};</script>`),
+      ).rejects.toMatchObject({ reason: 'page', detail: 'no data address' });
+    }
+  });
+
+  it('says which step failed, in its own words only', async () => {
+    const answering = (page: () => Response, data: () => Response) =>
+      (async (input: string | URL) => (String(input) === link ? page() : data())) as typeof fetch;
+    const good = () => new Response(`var a = ${JSON.stringify(signed('viwEjemplo'))};`);
+    const unreachable = () => {
+      throw new Error(`could not reach ${link}`);
+    };
+    const cases: [typeof fetch, string, string][] = [
+      [answering(() => new Response('', { status: 403 }), good), 'page', 'status 403'],
+      [answering(unreachable, good), 'page', 'no answer'],
+      [answering(good, () => new Response('', { status: 401 })), 'data', 'status 401'],
+      [answering(good, unreachable), 'data', 'no answer'],
+      [answering(good, () => Response.json({ data: {} })), 'data', 'no table'],
+    ];
+    for (const [fake, reason, detail] of cases) {
+      const error = (await readSharedView(link, { fetch: fake }).catch(
+        (caught: unknown) => caught,
+      )) as AirtableError;
+      expect(error).toBeInstanceOf(AirtableError);
+      expect({ reason: error.reason, detail: error.detail }).toEqual({ reason, detail });
+      expect(error.message).toBe(`The Airtable view could not be read (${reason}: ${detail})`);
+      expect(JSON.stringify([error.message, error.stack, error.cause])).not.toContain('shrEjemplo');
+    }
+  });
+
   it('says what failed without ever quoting the link', async () => {
     const failing = (async () => new Response('no', { status: 500 })) as typeof fetch;
     const error = await readSharedView(link, { fetch: failing }).catch((caught: unknown) => caught);

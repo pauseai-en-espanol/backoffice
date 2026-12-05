@@ -883,6 +883,12 @@ less scope, closest to the specification. Revert any of them by saying so; a dat
   (`WRITTEN_AS_PHONE`), and a phone spaced with narrow or thin spaces is read too. The API, the census form, the
   imports and the bot get it through `@backoffice/domain/identities`. An email already stored with marks stays as it
   was. Mutation list `onboarding`.
+- **R98. The Airtable data address is found by what it is** (2026-11-24: every run had failed since 2026-11-13, with
+  only "page" in the log). Airtable moved the address from `urlWithParams`'s own value to a variable. Options: follow
+  the variable `urlWithParams` names; look for the address itself. **Chose the address itself,** a view's data on
+  Airtable's own host, wherever the page keeps it: the next change around it won't matter. A page that names two views'
+  data is refused, since choosing would be a guess. The log now says which step failed, and with which status, in our
+  own words only; the reason kept for Ajustes is the same. Mutation list `airtable-page`.
 - **Open from the review** (low): the census link travels in the wa.me message (by design: the person sends it).
   Fixed since: two generic answers with the same new email or phone at once (the second now waits and goes to the
   Bandeja), and the app role inserting a target already dated (only an admin, the importer, adds history).
